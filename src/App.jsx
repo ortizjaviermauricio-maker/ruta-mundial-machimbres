@@ -192,8 +192,10 @@ function Registro({ config, sedes, patrocinadores, alRegistrar }) {
   const facturaLimpia = form.factura.replace(/[\s-]/g, '');
   const sedeDetectada = [...sedes].sort((a, b) => b.prefijo.length - a.prefijo.length)
     .find((s) => new RegExp(`^${s.prefijo}\\d+$`).test(facturaLimpia));
+  // El cliente digita el total de la factura (con IVA). Los giros se calculan sobre el valor antes de IVA;
+  // si la factura ya está cargada del sistema, el servidor usa el valor exacto del sistema.
   const valor = Number(form.valorCompra || 0);
-  const giros = girosPorCompra(valor, config);
+  const giros = girosPorCompra(valor / 1.19, config);
 
   useEffect(() => {
     supabase.rpc('texto_autorizacion').then(({ data }) => setTextoAutorizacion(data || ''));
@@ -227,6 +229,7 @@ function Registro({ config, sedes, patrocinadores, alRegistrar }) {
         ...resto,
         patrocinadorIds: [],
         valoresMarca: {},
+        valorEsTotal: true,
         autorizacion: !yaAutorizo && form.autorizacion,
         aceptaMercadeo: !yaAutorizo && form.autorizacion && form.aceptaMercadeo,
         ...separarNombre(nombreCompleto),
@@ -254,7 +257,7 @@ function Registro({ config, sedes, patrocinadores, alRegistrar }) {
           <label>Celular<input id="celular" required inputMode="tel" autoComplete="tel" value={form.celular} onChange={(e) => setForm({ ...form, celular: e.target.value })} /></label>
           <div className="dos">
             <label>Factura<input id="factura" required placeholder={`${sedes.map((x) => x.prefijo).join(', ')} + número`} autoCapitalize="characters" value={form.factura} onChange={(e) => setForm({ ...form, factura: e.target.value.toUpperCase() })} /></label>
-            <label>Valor antes de IVA<input id="valor" required type="number" inputMode="numeric" min="0" value={form.valorCompra} onChange={(e) => setForm({ ...form, valorCompra: e.target.value })} /></label>
+            <label>Total de la factura<input id="valor" required type="number" inputMode="numeric" min="0" value={form.valorCompra} onChange={(e) => setForm({ ...form, valorCompra: e.target.value })} /></label>
           </div>
           {facturaLimpia && (
             <p className="nota" aria-live="polite" style={{ fontSize: 14 }}>
@@ -263,7 +266,7 @@ function Registro({ config, sedes, patrocinadores, alRegistrar }) {
           )}
           {valor > 0 && (
             <div className="calculo">
-              <span>{Number(config.compraMinima) > 1 && valor < Number(config.compraMinima) ? `Compra mínima: ${money(config.compraMinima)}` : giros > 0 ? 'Con esta compra tienes' : `Suma al ranking. Cada ${money(config.valorPorOportunidad)} da un giro`}</span>
+              <span>{Number(config.compraMinima) > 1 && valor < Number(config.compraMinima) ? `Compra mínima: ${money(config.compraMinima)}` : giros > 0 ? 'Con esta compra tienes' : `Suma al ranking. Cada ${money(config.valorPorOportunidad)} antes de IVA da un giro`}</span>
               <strong>{giros} {giros === 1 ? 'GIRO' : 'GIROS'}</strong>
             </div>
           )}
