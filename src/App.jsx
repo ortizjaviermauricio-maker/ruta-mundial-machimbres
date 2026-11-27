@@ -203,7 +203,20 @@ function Registro({ config, sedes, patrocinadores, alRegistrar, facturaInicial =
   // El cliente digita el total de la factura (con IVA). Los giros se calculan sobre el valor antes de IVA;
   // si la factura ya está cargada del sistema, el servidor usa el valor exacto del sistema.
   const valor = Number(form.valorCompra || 0);
-  const giros = girosPorCompra(valor / 1.19, config);
+  // El sistema dice cuántos giros da la factura: si ya está cargada usa su valor exacto (sirve el total o la base).
+  const [consulta, setConsulta] = useState(null);
+  useEffect(() => {
+    setConsulta(null);
+    if (!sedeDetectada || !(valor > 0)) return undefined;
+    let vigente = true;
+    const espera = window.setTimeout(async () => {
+      const { data, error } = await supabase.rpc('vista_previa_giros', { p_factura: facturaLimpia, p_valor: valor });
+      if (vigente && !error && data) setConsulta(data);
+    }, 400);
+    return () => { vigente = false; window.clearTimeout(espera); };
+  }, [facturaLimpia, valor, Boolean(sedeDetectada)]);
+  const noCoincide = consulta?.cargada && !consulta?.coincide;
+  const giros = consulta?.cargada && consulta?.coincide ? Number(consulta.giros) : girosPorCompra(valor / 1.19, config);
 
   useEffect(() => {
     supabase.rpc('texto_autorizacion').then(({ data }) => setTextoAutorizacion(data || ''));
@@ -272,7 +285,13 @@ function Registro({ config, sedes, patrocinadores, alRegistrar, facturaInicial =
               {sedeDetectada ? `Sede: ${sedeDetectada.nombre}` : `La factura debe empezar con ${sedes.map((x) => x.prefijo).join(', ')}.`}
             </p>
           )}
-          {valor > 0 && (
+          {valor > 0 && consulta && !consulta.cargada && (
+            <p className="nota" style={{ fontSize: 14 }}>Escribe el TOTAL a pagar de la factura (con IVA).</p>
+          )}
+          {valor > 0 && noCoincide && (
+            <p className="nota" role="alert" style={{ fontSize: 14, color: '#b42318' }}>El valor no coincide con la factura {facturaLimpia}. Escribe el total a pagar tal como aparece en ella.</p>
+          )}
+          {valor > 0 && !noCoincide && (
             <div className="calculo">
               <span>{Number(config.compraMinima) > 1 && valor < Number(config.compraMinima) ? `Compra mínima: ${money(config.compraMinima)}` : giros > 0 ? 'Con esta compra tienes' : `Suma al ranking. Cada ${money(config.valorPorOportunidad)} antes de IVA da un giro`}</span>
               <strong>{giros} {giros === 1 ? 'GIRO' : 'GIROS'}</strong>
