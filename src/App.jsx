@@ -35,6 +35,8 @@ export default function App() {
     const q = new URLSearchParams(window.location.search);
     return (q.get('factura') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
   });
+  // ?total=3868500 llega en el enlace que envía el vendedor: el cliente no tiene que escribirlo.
+  const [totalEnlace] = useState(() => (new URLSearchParams(window.location.search).get('total') || '').replace(/[^0-9]/g, '').slice(0, 12));
   const [vista, setVista] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     return q.has('factura') || q.has('jugar') ? 'Participar' : 'Inicio';
@@ -126,7 +128,7 @@ export default function App() {
 
       <main className="vista">
         {vista === 'Inicio' && <Inicio config={config} patrocinadores={patrocinadores} alParticipar={() => setVista(factura ? 'Ruleta' : 'Participar')} />}
-        {vista === 'Participar' && <Registro config={config} sedes={sedes} patrocinadores={patrocinadores} alRegistrar={alRegistrar} facturaInicial={facturaEnlace} />}
+        {vista === 'Participar' && <Registro config={config} sedes={sedes} patrocinadores={patrocinadores} alRegistrar={alRegistrar} facturaInicial={facturaEnlace} totalInicial={totalEnlace} />}
         {vista === 'Ruleta' && (
           <Ruleta
             token={token}
@@ -190,8 +192,8 @@ function Aliados({ patrocinadores }) {
   );
 }
 
-function Registro({ config, sedes, patrocinadores, alRegistrar, facturaInicial = '' }) {
-  const [form, setForm] = useState({ ...FORM_VACIO, factura: facturaInicial });
+function Registro({ config, sedes, patrocinadores, alRegistrar, facturaInicial = '', totalInicial = '' }) {
+  const [form, setForm] = useState({ ...FORM_VACIO, factura: facturaInicial, valorCompra: facturaInicial ? totalInicial : '' });
   const [enviando, setEnviando] = useState(false);
   const [yaAutorizo, setYaAutorizo] = useState(false);
   const [textoAutorizacion, setTextoAutorizacion] = useState('');
