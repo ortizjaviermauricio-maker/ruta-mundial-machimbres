@@ -30,7 +30,15 @@ function guardarToken(token) {
 }
 
 export default function App() {
-  const [vista, setVista] = useState('Inicio');
+  // Enlace directo: ?factura=FD15024 (o ?jugar) abre el registro con la factura ya escrita.
+  const [facturaEnlace] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return (q.get('factura') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+  });
+  const [vista, setVista] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.has('factura') || q.has('jugar') ? 'Participar' : 'Inicio';
+  });
   const [publico, setPublico] = useState({ config: CONFIG_VACIA, premios: [], patrocinadores: [], ranking: [], rankingMarcas: [] });
   const [errorCarga, setErrorCarga] = useState('');
   const [token, setToken] = useState(leerToken);
@@ -118,7 +126,7 @@ export default function App() {
 
       <main className="vista">
         {vista === 'Inicio' && <Inicio config={config} patrocinadores={patrocinadores} alParticipar={() => setVista(factura ? 'Ruleta' : 'Participar')} />}
-        {vista === 'Participar' && <Registro config={config} sedes={sedes} patrocinadores={patrocinadores} alRegistrar={alRegistrar} />}
+        {vista === 'Participar' && <Registro config={config} sedes={sedes} patrocinadores={patrocinadores} alRegistrar={alRegistrar} facturaInicial={facturaEnlace} />}
         {vista === 'Ruleta' && (
           <Ruleta
             token={token}
@@ -182,8 +190,8 @@ function Aliados({ patrocinadores }) {
   );
 }
 
-function Registro({ config, sedes, patrocinadores, alRegistrar }) {
-  const [form, setForm] = useState(FORM_VACIO);
+function Registro({ config, sedes, patrocinadores, alRegistrar, facturaInicial = '' }) {
+  const [form, setForm] = useState({ ...FORM_VACIO, factura: facturaInicial });
   const [enviando, setEnviando] = useState(false);
   const [yaAutorizo, setYaAutorizo] = useState(false);
   const [textoAutorizacion, setTextoAutorizacion] = useState('');
